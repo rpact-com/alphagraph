@@ -1,0 +1,329 @@
+---
+title: "alphagraph development plan"
+subtitle: "Graph editing, testing, and reporting in R Shiny"
+author: "Friedrich Pahlke, Daniel Sabanés Bové"
+date: 2026-12-01
+lang: en
+format:
+  html:
+    toc: true
+---
+
+This draft builds on the discussion with Frank Bretz on 1 December 2026. Its
+purpose is to turn the most useful interaction ideas from
+[Multiplicity Graph
+Sketchpad](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad) into
+a development plan for [alphagraph](https://github.com/rpact-com/alphagraph).
+The first release should make it easy to design a graph, edit its transition
+matrix, and run and explain a test. alphagraph will continue to run in R Shiny
+with [graphicalMCP](https://github.com/openpharma/graphicalMCP) as its
+statistical engine.
+
+# 1. Technical assessment of Multiplicity Graph Sketchpad
+
+The assessment covers the local clone at release 1.4.27, commit
+`787ec534a5065378461e8c49dfe1ceb2d1a9318c`. [Source
+tree](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/tree/787ec534a5065378461e8c49dfe1ceb2d1a9318c)
+
+## Dependencies and runtime
+
++------------------------+-----------------------------------------------------+
+| Area                   | Finding                                             |
++========================+=====================================================+
+| Graph drawing          | The application uses native SVG and its own code    |
+|                        | for node and edge drawing, label placement, pointer |
+|                        | handling, and animation. It uses no established     |
+|                        | graph-rendering library or frontend framework for   |
+|                        | this work.                                          |
++------------------------+-----------------------------------------------------+
+| Build and testing      | A Python standard-library script combines HTML,     |
+|                        | CSS, and JavaScript into a standalone HTML file.    |
+|                        | Node runs the engine tests. Playwright 1.47.2 is a  |
+|                        | development dependency for browser tests.           |
++------------------------+-----------------------------------------------------+
+| Statistical execution  | The browser runs a separate JavaScript engine. The  |
+|                        | application has no native R runtime integration and |
+|                        | makes no live calls to graphicalMCP. It can         |
+|                        | generate R code and exchange data with R workflows. |
+|                        | Separate R scripts cross-check selected results     |
+|                        | against graphicalMCP and gMCP, and the test         |
+|                        | workflow also exercises multigrain integration.     |
++------------------------+-----------------------------------------------------+
+
+[Build script](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/src/build.py) · [Test dependencies](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/tests/package.json) · [R scripts](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/tree/787ec53/R) · [CI workflows](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/tree/787ec53/.github/workflows)
+
+## Maintainability and implications for alphagraph
+
+The source has a broad split between a computational core and a UI file. Within
+that split, the core also handles drawing geometry and exports, while the UI
+shares mutable state across interaction, rendering, test playback, and browser
+persistence. This structure offers few small, independently replaceable
+components. Adopting it as the foundation for alphagraph would make it hard to
+change a graph interaction or reporting feature without tracing effects across
+several workflows. [Application
+core](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/src/core.js)
+· [Application
+UI](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/src/ui.js)
+
+The AI-assisted implementation recreates capabilities that established packages
+can already supply. The resulting maintenance burden comes from owning the
+custom code for SVG layout, interaction, animation, and statistical routines,
+including browser differences and edge cases. A standalone HTML build is
+convenient to distribute. Sustaining the custom implementation still requires
+someone to understand, review, and test changes end to end.
+
+Replacing alphagraph with Multiplicity Graph Sketchpad would create a substantial long-term maintenance and validation risk. The Sketchpad runs its own JavaScript statistical engine. Keeping its results aligned with graphicalMCP would require tracking changes to methods, validation rules, and numerical edge cases, then assessing, implementing, and verifying the corresponding changes in JavaScript. The existing R cross-checks establish agreement for selected cases. Continued alignment would require ongoing verification.
+
+**Continue developing alphagraph and use Multiplicity Graph Sketchpad as a design reference.** This approach preserves direct execution through graphicalMCP and the existing Shiny project architecture while bringing the most effective Sketchpad interactions into graph editing and testing.
+implementations. A change to a graphicalMCP method, validation rule, or
+numerical edge case would require a separate JavaScript change and verification.
+The existing cross-checks are useful reference cases and cover selected inputs.
+Live execution through graphicalMCP gives alphagraph a single implementation to
+maintain for reported analyses.
+
+## What to carry forward into Shiny
+
+Carry forward the visible graph beside the working panel, direct graph editing,
+immediate matrix feedback, and the distinction between design, analysis, and
+exploration. Prototype these interactions with the existing `visNetwork` widget
+and its proxy updates. Native SVG can also be hosted in Shiny. If an interaction
+such as freely positioning edge labels or animating curved edges exposes a
+limitation in the current widget, evaluate a small SVG layer against that use
+case. Shiny provides browser-to-server inputs and server-to-browser messages for
+either route. [Shiny JavaScript
+integration](https://shiny.posit.co/r/articles/build/communicating-with-js/)
+
+Keep graph and project state in the existing stores. The browser renders
+confirmed snapshots and sends namespaced events keyed by stable hypothesis IDs.
+Candidate areas for collaboration with the Sketchpad authors include interaction
+examples, graph fixtures, and independently reusable drawing routines. The
+repository provides MIT terms for its code and separate terms for its fonts.
+[Repository
+license](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/LICENSE)
+
+# 2. Development plan
+
++-----------------------+-------------------------+----------------------------+
+| Priority              | Work package            | Initial scope              |
++=======================+=========================+============================+
+| **First release**     | **Graph, Matrix, and    | Keep the graph visible     |
+|                       | Test**                  | beside the three views and |
+|                       |                         | retain the adjustable      |
+|                       |                         | divider. Make Design and   |
+|                       |                         | Test easy to switch        |
+|                       |                         | between. Keep the matrix   |
+|                       |                         | and graph synchronized.    |
+|                       |                         | Provide clear validation,  |
+|                       |                         | an explicit action to      |
+|                       |                         | normalize eligible         |
+|                       |                         | weights, and a keyboard    |
+|                       |                         | shortcut to confirm edits. |
++-----------------------+-------------------------+----------------------------+
+| **Early prototype**   | **Animated step-through | Make both available from   |
+|                       | and What if (no         | **Test the graph**         |
+|                       | p-values)**             | alongside **Run test**.    |
+|                       |                         | Validate the R-backed      |
+|                       |                         | state transitions and      |
+|                       |                         | animation on an ordinary   |
+|                       |                         | weighted Bonferroni graph  |
+|                       |                         | before committing to       |
+|                       |                         | broader coverage.          |
++-----------------------+-------------------------+----------------------------+
+| **Next**              | **Project persistence   | Expose save and reopen     |
+|                       | and reporting**         | through the existing JSON  |
+|                       |                         | format. Give reporting a   |
+|                       |                         | dedicated area and reuse   |
+|                       |                         | graph descriptions when    |
+|                       |                         | available. Scope PNG, SVG, |
+|                       |                         | reproducible graphicalMCP  |
+|                       |                         | code, and editable Quarto  |
+|                       |                         | or R Markdown exports      |
+|                       |                         | around actual handoffs.    |
+|                       |                         | Assess Microsoft Word      |
+|                       |                         | requirements with their    |
+|                       |                         | intended users.            |
++-----------------------+-------------------------+----------------------------+
+| **Incremental**       | **Direct editing and    | Make hypothesis creation,  |
+|                       | guidance**              | selection, deletion, and   |
+|                       |                         | templates easy to          |
+|                       |                         | discover. Evaluate freely  |
+|                       |                         | positioned edge labels and |
+|                       |                         | automatic arrangement.     |
+|                       |                         | Explore plain-language     |
+|                       |                         | explanations for clinical  |
+|                       |                         | collaborators.             |
++-----------------------+-------------------------+----------------------------+
+| **Later**             | **Power, optimization,  | Consider power simulations |
+|                       | and graph comparison**  | after the core design and  |
+|                       |                         | test flow is usable. Defer |
+|                       |                         | optimization and           |
+|                       |                         | comparison. Place shared   |
+|                       |                         | statistical methods in the |
+|                       |                         | appropriate R engine       |
+|                       |                         | (typically `graphicalMCP`) |
+|                       |                         | and expose them through    |
+|                       |                         | the Shiny interface.       |
++-----------------------+-------------------------+----------------------------+
+
+## Test the graph
+
+**Run test** runs the existing confirmatory analysis with the entered p-values
+through graphicalMCP. **Step through** should initially replay the same result
+one rejection at a time. **What if (no p-values)** should let the user assume a
+rejection and see how the graph changes, independent of any entered p-values.
+The Sketchpad demonstrates these interactions with feedback on the graph and in
+the test panel. Its ordinary Bonferroni step-through and its closed-test result
+view use different presentation flows. [Sketchpad user
+guide](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/docs/user-guide.md)
+
+### Animated step-through with p-values
+
+Request intermediate graphs with
+`graphicalMCP::graph_test_shortcut(verbose = TRUE)` through the existing
+analysis path. The local graphicalMCP 0.3.0 smoke check returned hypothesis IDs
+in
+`details$del_seq` and the initial and intermediate graphs in `details$results`.
+Adapt these into a sequence of display states keyed by stable hypothesis IDs.
+Use one engine run for the replay and its final decision display. Start with the
+engine’s order. User-selected eligible rejections can be considered after
+verifying how to validate the requested order against graphicalMCP. [Shortcut
+testing
+reference](https://openpharma.github.io/graphicalMCP/reference/graph_test_shortcut.html)
+
+Keep node positions stable across steps. Show the rejected hypothesis, the
+affected edges, and each remaining hypothesis’s updated weight and local
+significance level. Prototype highlighting or motion along the relevant edges
+using the existing widget. Validate any displayed transfer quantities against
+the engine-provided states, and use static highlighting when reduced motion is
+requested. Offer Next, Back, and Reset. Stop playback when the graph, alpha,
+p-values, or analysis settings change, so the interface cannot replay stale
+steps.
+
+### What if (no p-values)
+
+Start from a validated, numerically computable graph. Let the user select any
+remaining hypothesis as **assumed rejected**. On the R side, map the ordered
+selection of stable IDs to the original graph indices and call
+`graphicalMCP::graph_update(graph, delete = ...)` with that integer sequence.
+Use the intermediate graphs to show updated transition weights and local alpha
+levels. The local smoke check confirmed that the ordered call returns the
+starting graph and a graph after each deletion, without p-values. Store the
+scenario sequence for the session so Back and Reset work from the same starting
+graph. [Graph update
+reference](https://openpharma.github.io/graphicalMCP/reference/graph_update.html)
+
+Label the mode **Hypothetical scenario** throughout. Its selections and derived
+states belong to the scenario view, while the editable graph and recorded
+analysis retain their own state. Scope the first prototype to ordinary weighted
+Bonferroni graphs. Closed-test and entangled-graph views require separate
+statistical and UX decisions before extending either mode.
+
+## Acceptance checks for the first prototype
+
+1. **Design and matrix.** Editing a valid edge weight updates the graph and
+   matrix consistently. A rejected edit leaves both views at the last accepted
+   state.
+2. **Observed test.** On a reference graph, the animated sequence agrees with
+   the engine’s intermediate graphs. The final replay and direct run agree on
+   rejection decisions. Back and replay preserve hypothesis identities and node
+   positions.
+3. **Hypothetical scenario.** A user can choose assumptions in different orders
+   without entering p-values. Each frame matches the corresponding ordered
+   `graph_update()` result. If the project already has a current analysis,
+   switching into and out of the scenario preserves it.
+4. **Invalidation and accessibility.** A change to a relevant input stops
+   playback and clears the affected replay or scenario. Keyboard controls and
+   reduced-motion rendering make the same states available without animation.
+
+## Milestones and deliverables
+
+Estimates are rough person-hours for implementation, review, and focused
+verification. They assume reuse of the existing Shiny modules, project stores,
+and graphicalMCP interfaces. Milestones 1–6 form the proposed first release.
+Re-estimate release integration after the animated step-through prototype.
+
++-------------------------+------------------------------------+---------------+
+| Milestone               | Deliverable                        | Estimated     |
+|                         |                                    | effort        |
+|                         |                                    | (hours)       |
++=========================+====================================+===============+
+| 1\. Graph and Matrix    | Adjustable graph and side panel,   | 24            |
+| workspace               | Graph and Matrix views,            |               |
+|                         | Design/Test navigation,            |               |
+|                         | synchronized edits, explicit       |               |
+|                         | weight normalization, and keyboard |               |
+|                         | confirmation.                      |               |
++-------------------------+------------------------------------+---------------+
+| 2\. Extend Run test     | Extend the existing Run test view  | 12            |
+|                         | with test selection for            |               |
+|                         | Bonferroni, Weighted Simes, Simes  |               |
+|                         | within groups, and Parametric.     |               |
+|                         | Show the inputs and validation     |               |
+|                         | required by the selected           |               |
+|                         | graphicalMCP method. Add           |               |
+|                         | interpretation aids: **Does the    |               |
+|                         | order of rejection matter?**       |               |
+|                         | Explain valid alternative orders   |               |
+|                         | for the Bonferroni shortcut.       |               |
+|                         | **What would it take?** Explore    |               |
+|                         | which prerequisite rejections      |               |
+|                         | could make an open hypothesis      |               |
+|                         | rejectable. **Step log.** Record   |               |
+|                         | rejections and changes in local    |               |
+|                         | alpha as the animated replay       |               |
+|                         | advances (M3).                     |               |
++-------------------------+------------------------------------+---------------+
+| 3\. Animated            | Replay for ordinary weighted       | 24            |
+| step-through prototype  | Bonferroni graphs with stable node |               |
+|                         | positions, edge feedback, and      |               |
+|                         | Next, Back, and Reset controls.    |               |
+|                         | Verify the replay against          |               |
+|                         | graphicalMCP intermediate states   |               |
+|                         | and final decisions.               |               |
++-------------------------+------------------------------------+---------------+
+| 4\. Project persistence | Save and reopen through the        | 16            |
+|                         | existing JSON format, with         |               |
+|                         | round-trip checks.                 |               |
++-------------------------+------------------------------------+---------------+
+| 5\. gMCP graph          | Add a selectable library of gMCP   | 16            |
+| templates               | example graphs to the Design view. |               |
+|                         | Verify hypothesis labels, initial  |               |
+|                         | weights, and transition matrices   |               |
+|                         | against the source examples.       |               |
++-------------------------+------------------------------------+---------------+
+| 6\. First-release       | Integrate the animated replay into | 24            |
+| integration             | the Test view. Verify              |               |
+|                         | invalidation, keyboard access,     |               |
+|                         | reduced motion, and the complete   |               |
+|                         | Design → Matrix → Test workflow.   |               |
+|                         | Update user guidance.              |               |
++-------------------------+------------------------------------+---------------+
+| **First-release         | **Milestones 1–6**                 | **116**       |
+| subtotal**              |                                    |               |
++-------------------------+------------------------------------+---------------+
+| 7\. Reporting and       | Dedicated reporting area with      | 32            |
+| exports                 | graph descriptions, PNG and SVG    |               |
+|                         | exports, reproducible graphicalMCP |               |
+|                         | code, and one editable report      |               |
+|                         | format selected from Quarto and R  |               |
+|                         | Markdown.                          |               |
++-------------------------+------------------------------------+---------------+
+| 8\. What if prototype   | A p-value-free scenario for        | 16            |
+|                         | ordinary weighted Bonferroni       |               |
+|                         | graphs with ordered assumptions,   |               |
+|                         | updated local alpha levels, and    |               |
+|                         | Back and Reset controls. Verify    |               |
+|                         | the scenario against               |               |
+|                         | `graph_update()`.                  |               |
++-------------------------+------------------------------------+---------------+
+| 9\. Direct editing and  | Improve hypothesis creation,       | 24            |
+| guidance                | selection, deletion, and template  |               |
+|                         | access. Prototype edge-label       |               |
+|                         | placement, arrangement, and        |               |
+|                         | plain-language explanations.       |               |
++-------------------------+------------------------------------+---------------+
+| 10\. Power,             | Document requirements and evaluate | 8             |
+| optimization, and       | engine support for each            |               |
+| comparison scoping      | capability. Implementation         |               |
+|                         | estimates follow the scoping work. |               |
++-------------------------+------------------------------------+---------------+
