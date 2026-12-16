@@ -1,12 +1,25 @@
 ---
 title: "alphagraph development plan"
 subtitle: "Graph editing, testing, and reporting in R Shiny"
-author: "Friedrich Pahlke, Daniel Sabanés Bové"
 date: 2026-12-01
 lang: en
 format:
   html:
     toc: true
+  typst:
+    papersize: a4
+    margin:
+      x: 17mm
+      top: 24mm
+      bottom: 28mm
+    mainfont: Arial
+    fontsize: 10pt
+    toc: true
+    toc-depth: 1
+    toc-title: "Contents"
+    include-in-header: rpact-layout.typ
+    filters:
+      - typst-development-plan-tables.lua
 ---
 
 This draft builds on the discussion with Frank Bretz on 1 December 2026. Its
@@ -176,6 +189,20 @@ the test panel. Its ordinary Bonferroni step-through and its closed-test result
 view use different presentation flows. [Sketchpad user
 guide](https://github.com/niamhfitzgerald/multiplicity-graph-sketchpad/blob/787ec53/docs/user-guide.md)
 
+### Test types by hypothesis group
+
+Keep a simple test selector for a single group. For grouped analyses, let the
+user assign hypotheses to groups and select each group's test type. Represent
+Simes within groups through the group configuration. Pass group membership,
+test types, and the required within-group correlation matrices to
+`graphicalMCP::graph_test_closure()`. Validate matrix inputs against the
+hypotheses and their ordering in each parametric group. Verify adjusted
+p-values and rejection decisions against a direct R call for a mixed-method
+example. Preserve the configuration when saving, reopening, or exporting
+reproducible R code. Limit animated rejection sequences and alternative-order
+explanations to the Bonferroni shortcut in the initial scope. [Closed testing
+reference](https://openpharma.github.io/graphicalMCP/reference/graph_test_closure.html)
+
 ### Animated step-through with p-values
 
 Request intermediate graphs with
@@ -254,24 +281,20 @@ Re-estimate release integration after the animated step-through prototype.
 |                         | weight normalization, and keyboard |               |
 |                         | confirmation.                      |               |
 +-------------------------+------------------------------------+---------------+
-| 2\. Extend Run test     | Extend the existing Run test view  | 12            |
-|                         | with test selection for            |               |
-|                         | Bonferroni, Weighted Simes, Simes  |               |
-|                         | within groups, and Parametric.     |               |
-|                         | Show the inputs and validation     |               |
-|                         | required by the selected           |               |
-|                         | graphicalMCP method. Add           |               |
-|                         | interpretation aids: **Does the    |               |
-|                         | order of rejection matter?**       |               |
-|                         | Explain valid alternative orders   |               |
-|                         | for the Bonferroni shortcut.       |               |
-|                         | **What would it take?** Explore    |               |
-|                         | which prerequisite rejections      |               |
-|                         | could make an open hypothesis      |               |
-|                         | rejectable. **Step log.** Record   |               |
-|                         | rejections and changes in local    |               |
-|                         | alpha as the animated replay       |               |
-|                         | advances (M3).                     |               |
+| 2\. Extend Run test     | Extend the existing view with      | 32–48         |
+|                         | Bonferroni, weighted Simes, and    |               |
+|                         | parametric test selection.         |               |
+|                         | Configure hypothesis groups with   |               |
+|                         | their own test types and           |               |
+|                         | correlation matrices where         |               |
+|                         | required. Verify a mixed-method    |               |
+|                         | example against graphicalMCP. Add  |               |
+|                         | **Does the order of rejection      |               |
+|                         | matter?**, **What would it         |               |
+|                         | take?**, and the **Step log** for  |               |
+|                         | the Bonferroni shortcut. Connect   |               |
+|                         | the log to the animated replay in  |               |
+|                         | milestone 3.                       |               |
 +-------------------------+------------------------------------+---------------+
 | 3\. Animated            | Replay for ordinary weighted       | 24            |
 | step-through prototype  | Bonferroni graphs with stable node |               |
@@ -298,7 +321,7 @@ Re-estimate release integration after the animated step-through prototype.
 |                         | Design → Matrix → Test workflow.   |               |
 |                         | Update user guidance.              |               |
 +-------------------------+------------------------------------+---------------+
-| **First-release         | **Milestones 1–6**                 | **116**       |
+| **First-release         | **Milestones 1–6**                 | **136–152**   |
 | subtotal**              |                                    |               |
 +-------------------------+------------------------------------+---------------+
 | 7\. Reporting and       | Dedicated reporting area with      | 32            |
@@ -327,3 +350,42 @@ Re-estimate release integration after the animated step-through prototype.
 | comparison scoping      | capability. Implementation         |               |
 |                         | estimates follow the scoping work. |               |
 +-------------------------+------------------------------------+---------------+
+| 11\. Group-sequential   | Scope the supported graphicalMCP   | 12–20 + 40–64 |
+| designs                 | version and inputs. Then implement |               |
+|                         | and validate an analysis view for  |               |
+|                         | prespecified interim and final     |               |
+|                         | analyses.                          |               |
++-------------------------+------------------------------------+---------------+
+
+## Later milestone · Group-sequential designs
+
+Start with the evaluation of a prespecified design using
+`graphicalMCP::graph_test_shortcut_gsd()`. Scope the supported engine version
+and analysis modes first. The initial workflow should capture information
+fractions, alpha spending, and p-values by hypothesis and analysis. Show the
+engine-provided boundaries and rejection decisions for each interim and final
+analysis. Verify the results against a reproducible R reference case and
+preserve the analysis inputs when saving and reopening a project.
+[Group-sequential shortcut testing reference](https://openpharma.github.io/graphicalMCP/reference/graph_test_shortcut_gsd.html)
+
+## Calendar projection
+
+The projections assume 20 available project hours per week. They include
+implementation, review, and focused verification. Allow additional calendar
+time for stakeholder feedback or approvals when needed. The first-release
+projection includes milestone 2. Schedule the group-sequential implementation
+after its scoping work.
+
++----------------------------------+------------------+------------------------+
+| Scope                            | Person-hours     | Calendar time          |
++==================================+==================+========================+
+| Extend Run test (milestone 2)    | 32–48            | About 2–3 weeks        |
++----------------------------------+------------------+------------------------+
+| First release (milestones 1–6)   | 136–152          | About 7–8 weeks        |
++----------------------------------+------------------+------------------------+
+| Group-sequential designs         | 12–20            | About 1 week           |
+| scoping                          |                  |                        |
++----------------------------------+------------------+------------------------+
+| Group-sequential designs         | 40–64            | About 2–4 weeks        |
+| implementation and validation    |                  |                        |
++----------------------------------+------------------+------------------------+
